@@ -20,7 +20,7 @@ TryDoWildEncounter:
 	and a
 	jr z, .next
 	dec a
-	jr z, .lastRepelStep
+	jp z, .lastRepelStep
 	ld [wRepelRemainingSteps], a
 .next
 ; determine if wild pokemon can appear in the half-block we're standing in
@@ -41,20 +41,23 @@ TryDoWildEncounter:
 ; ...as long as it's not Viridian Forest or Safari Zone.
 	ld a, [wCurMap]
 	cp FIRST_INDOOR_MAP ; is this an indoor map?
-	jr c, .CantEncounter2
+	jp c, .CantEncounter2
 	ld a, [wCurMapTileset]
 	cp FOREST ; Viridian Forest/Safari Zone
-	jr z, .CantEncounter2
+	jp z, .CantEncounter2
 	ld a, [wGrassRate]
 .CanEncounter
 ; compare encounter chance with a random number to determine if there will be an encounter
 	ld b, a
 	ldh a, [hRandomAdd]
 	cp b
-	jr nc, .CantEncounter2
+	jp nc, .CantEncounter2
 	ldh a, [hRandomSub]
 	ld b, a
 	ld hl, WildMonEncounterSlotChances
+	CheckEvent EVENT_BEAT_CHAMPION_RIVAL
+	jr z, .determineEncounterSlot
+	ld hl, PostgameWildMonEncounterSlotChances
 .determineEncounterSlot
 	ld a, [hli]
 	cp b
@@ -84,7 +87,7 @@ TryDoWildEncounter:
 	ld b, a
 	ld a, [wCurEnemyLevel]
 	cp b
-	jr c, .CantEncounter2 ; repel prevents encounters if the leading party mon's level is higher than the wild mon
+	jp c, .CantEncounter2 ; repel prevents encounters if the leading party mon's level is higher than the wild mon
 	jr .willEncounter
 .lastRepelStep
 	ld [wRepelRemainingSteps], a
@@ -101,3 +104,18 @@ TryDoWildEncounter:
 	ret
 
 INCLUDE "data/wild/probabilities.asm"
+
+; Post-game cumulative thresholds, preserving the original slot offsets.
+PostgameWildMonEncounterSlotChances:
+	table_width 2
+	db 37, 0 ; 38/256
+	db 75, 2 ; 38/256
+	db 106, 4 ; 31/256
+	db 137, 6 ; 31/256
+	db 162, 8 ; 25/256
+	db 187, 10 ; 25/256
+	db 208, 12 ; 21/256
+	db 229, 14 ; 21/256
+	db 242, 16 ; 13/256
+	db 255, 18 ; 13/256
+	assert_table_length NUM_WILDMONS
